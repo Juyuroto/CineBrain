@@ -15,7 +15,7 @@
 
 L'objectif de **CineBrain** est d'éliminer la complexité liée à la récupération et à la gestion manuelle de films et séries libres de droits :
 
-- **Recherche en langage naturel** : Plus besoin de chercher manuellement dans plusieurs catalogues légaux (domaine public, licences libres), de vérifier la qualité ou la langue.
+- **Recherche simplifiée** : Plus besoin de chercher manuellement dans plusieurs catalogues légaux (domaine public, licences libres), de vérifier la qualité ou la langue.
 - **Automatisation totale** : De la demande initiale de l'utilisateur jusqu'à la mise à disposition finale dans la médiathèque Jellyfin, tout le pipeline (recherche, téléchargement via un tunnel VPN pour protéger la vie privée, organisation des dossiers, transfert sécurisé) est géré automatiquement.
 - **Confort de visionnage** : Une fois le média prêt, il apparaît directement dans Jellyfin, prêt à être regardé sur votre TV, PC ou smartphone.
 
@@ -26,7 +26,7 @@ L'objectif de **CineBrain** est d'éliminer la complexité liée à la récupér
 Le projet repose sur deux blocs indépendants, chacun sur son propre serveur :
 
 1. **Serveur média — Jellyfin** : héberge, indexe et diffuse la médiathèque.
-2. **Serveur IA & téléchargement** : reçoit les demandes, effectue la recherche et le téléchargement, puis dépose les fichiers organisés dans le dossier surveillé par Jellyfin.
+2. **Serveur Download** : reçoit les demandes, effectue la recherche et le téléchargement, puis dépose les fichiers organisés dans le dossier surveillé par Jellyfin.
 
 ## Prérequis matériels
 
@@ -34,14 +34,14 @@ Vous pouvez déployer ce projet selon **deux topologies au choix** :
 
 | Configuration | Description |
 | :--- | :--- |
-| **2 Serveurs / PC (Recommandé)** | **Serveur 1** : Dédié au traitement IA, VPN et téléchargements.<br>**Serveur 2** : Dédié au stockage et au serveur média Jellyfin.<br>*C'est la meilleure option pour isoler le réseau VPN et garantir une fluidité optimale lors du transcodage vidéo.* |
-| **1 Serveur / PC** | L'ensemble des services (IA + Téléchargement + Jellyfin) tourne sur une seule et même machine suffisamment puissante. |
+| **2 Serveurs / PC (Recommandé)** | **Serveur 1** : Dédié au VPN et aux téléchargements.<br>**Serveur 2** : Dédié au stockage et au serveur média Jellyfin.<br>*C'est la meilleure option pour isoler le réseau VPN et garantir une fluidité optimale lors du transcodage vidéo.* |
+| **1 Serveur / PC** | L'ensemble des services (Téléchargement + Jellyfin) tourne sur une seule et même machine suffisamment puissante. |
 
 **Remarque** : Il est fortement conseillé d'utiliser **deux machines suffisamment puissantes** pour séparer le flux de téléchargement/VPN des performances de lecture vidéo de Jellyfin.
 
 ```
 ┌───────────────────────┐        ┌──────────────────────────┐
-│   Serveur IA          │ ─────▶│  Serveur Jellyfin        │
+│   Serveur Download    │ ─────▶│  Serveur Jellyfin        │
 │   Recherche +         │ dépôt  │  Indexation + streaming  │
 │   téléchargement      │ fichier│                          │
 └───────────────────────┘        └──────────────────────────┘
@@ -170,39 +170,46 @@ Un compte par utilisateur (`User-1`, `User-2`...) dans **Tableau de bord → Uti
 
 La lib concerné s'affichera dans **libraries**, surtout ne JAMAIS mettre **Enable access all libraries**
 
-## 9. Vérification finale
+## 9. Clé API pour CineBrain
 
-- Lecture d'un fichier test depuis un navigateur
+Pour que les films et séries téléchargés apparaissent **automatiquement** dans Jellyfin (sans lancer d'analyse des bibliothèques à la main), CineBrain a besoin d'une clé API :
+
+1. **Tableau de bord** → **Clés API** → **+**
+2. Donner un nom (ex. `CineBrain`) puis valider
+3. Copier la clé générée : elle ira dans `JELLYFIN_API_KEY` du `.env` du serveur Download (Partie 2)
+
+## 10. Vérification finale
+
+- Lecture d'un fichier tecontenust depuis un navigateur
 - Lecture depuis l'app mobile/TV Jellyfin
 - Vérification que le transcodage fonctionne (si activé) sur un appareil ne supportant pas le format source
 
 ---
 
-# Partie 2 — IA & Téléchargement
+# Partie 2 — Téléchargement
 
-Cette partie est hébergée sur la seconde machine (**Serveur IA**). Elle rassemble le moteur de traitement en langage naturel (Ollama), le tunnel sécurisé (Gluetun VPN), les indexeurs (Prowlarr), le client de téléchargement (qBittorrent) et le backend d'automatisation.
+Cette partie est hébergée sur la seconde machine (**Serveur Download**). Elle rassemble le tunnel sécurisé (Gluetun VPN), les indexeurs (Prowlarr), le client de téléchargement (qBittorrent) et le backend d'automatisation.
 
 ---
 
 ## 1. Prérequis
 
 - **Docker** et **Docker Compose**
-- **Une carte graphique NVIDIA** avec le [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) installé (utilisée par Ollama)
 - **Un compte VPN Mullvad** (clé WireGuard)
 - **Un accès SSH par clé** vers le serveur Jellyfin, pour le transfert automatique des fichiers :
 
 ```bash
-# Sur le serveur IA
+# Sur le serveur Download
 ssh-keygen -t ed25519 -C "cinebrain"
 ssh-copy-id -i ~/.ssh/id_ed25519.pub UTILISATEUR@IP_SERVEUR_JELLYFIN
 ```
 
 ## 2. Installation
 
-Tout le code (backend, interface web, scripts de démarrage d'Ollama et de qBittorrent) est déjà inclus dans les images Docker : vous n'avez besoin que de **deux fichiers** et d'un dossier `config/`.
+Tout le code (backend, interface web, script de démarrage de qBittorrent) est déjà inclus dans les images Docker : vous n'avez besoin que de **deux fichiers** et d'un dossier `config/`.
 
 ```text
-/opt/cinebrain-ia/
+/opt/cinebrain/
 ├── docker-compose.yml       # Stack complète des conteneurs
 ├── .env                     # Vos réglages (VPN, identifiants, serveur Jellyfin)
 └── config/
@@ -211,12 +218,12 @@ Tout le code (backend, interface web, scripts de démarrage d'Ollama et de qBitt
         └── User-2/
 ```
 
-Les autres éléments de `config/` (`wishlist.json`, `ollama_data/`, `qbittorrent/`, `prowlarr/`) sont créés automatiquement au premier démarrage.
+Les autres éléments de `config/` (`wishlist.json`, `qbittorrent/`, `prowlarr/`) sont créés automatiquement au premier démarrage.
 
 ### Récupérer les fichiers
 
 ```bash
-mkdir -p /opt/cinebrain-ia && cd /opt/cinebrain-ia
+mkdir -p /opt/cinebrain && cd /opt/cinebrain
 curl -O https://raw.githubusercontent.com/Juyuroto/CineBrain/main/IA/docker-compose.yml
 curl -o .env https://raw.githubusercontent.com/Juyuroto/CineBrain/main/IA/.env.example
 ```
@@ -239,24 +246,31 @@ nano .env
 | --- | --- |
 | `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES`, `SERVER_CITIES` | Connexion au VPN Mullvad (fichier de configuration WireGuard fourni par Mullvad) |
 | `LAN_SUBNET` | Votre réseau local (ex. `192.168.1.0/24`) : le VPN bloque tout le reste, ce réglage permet au backend de joindre le serveur Jellyfin |
-| `TZ` | Fuseau horaire des conteneurs (`Europe/Brussels` par défaut) |
+| `TZ` | Fuseau horaire des conteneurs (`Europe/Zurich` par défaut) |
 | `Frontend_Port` | Port de l'interface web de CineBrain (`3000` par défaut) |
 | `QBIT_USER`, `QBIT_PASS` | Identifiant et mot de passe de qBittorrent, **appliqués automatiquement** (6 caractères minimum) |
-| `OLLAMA_MODEL` | Modèle d'IA utilisé, **téléchargé automatiquement** au premier démarrage (`llama3.1` par défaut) |
+| `TMDB_API_KEY` | Clé API TMDB (gratuite, voir [Obtenir la clé API TMDB](#obtenir-la-clé-api-tmdb)) : corrige les fautes de titre et complète titre original et année. Vide = titre utilisé tel que saisi |
 | `PROWLARR_API_KEY` | Clé API de Prowlarr, à renseigner après sa configuration (étape 4) |
 | `JELLYFIN_HOST`, `JELLYFIN_USER` | Adresse IP du serveur Jellyfin et utilisateur SSH utilisé pour le transfert |
+| `JELLYFIN_API_KEY` | Clé API Jellyfin (Partie 1, étape 9) : les bibliothèques sont mises à jour après chaque transfert |
 | `DIR_JELLYFIN` | Dossier des bibliothèques sur le serveur Jellyfin (ex. `/mnt/contenu`) |
+
+### Obtenir la clé API TMDB
+
+TMDB est une base de données de films et séries. CineBrain l'interroge pour retrouver le bon titre quand il est mal orthographié, et pour compléter le titre original et l'année. La clé est gratuite :
+
+1. Créer un compte sur [themoviedb.org](https://www.themoviedb.org/signup) et valider l'e-mail de confirmation.
+2. Aller sur [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) (menu du profil → **Paramètres** → **API**).
+3. Cliquer sur **Create** (demande de clé), choisir l'usage **Developer**, accepter les conditions et remplir le formulaire (usage personnel, non commercial).
+4. Copier la **clé d'API** (*API Key*) ou le **jeton d'accès en lecture** (*API Read Access Token*) : les deux fonctionnent.
+5. Coller la valeur dans `TMDB_API_KEY` du `.env`.
+
+Sans clé, CineBrain fonctionne quand même, mais cherche le titre exactement tel que vous l'avez saisi.
 
 ### Démarrer la stack
 
 ```bash
 docker compose up -d
-```
-
-Au premier démarrage, Ollama télécharge le modèle d'IA (environ 5 Go pour `llama3.1`). Vous pouvez suivre sa progression avec :
-
-```bash
-docker compose logs -f ollama
 ```
 
 ### Mettre à jour CineBrain
@@ -274,7 +288,7 @@ Le code va exécuté dans le backend l'orchestration des actions suivantes :
 [ Demande Utilisateur ]
          │
          ▼
-[ Ollama (Analyse IA) ] ──▶ Extraction du titre, année, langue
+[ TMDB ] ─────────────────▶ Titre corrigé, titre original, année
          │
          ▼
 [ Prowlarr / VPN ] ───────▶ Recherche du meilleur fichier dans les sources légales configurées
@@ -301,7 +315,7 @@ Le script applique des règles strictes lors de la livraison :
 
 ### Connexion et clé API
 
-Accéder à Prowlarr via http://IP_SERVEUR_IA:9696 pour configurer la recherche automatisée :
+Accéder à Prowlarr via http://IP_SERVEUR_DOWNLOAD:9696 pour configurer la recherche automatisée :
 
 1. Lorsqu'on arrive sur l'interface de Prowlarr, on crée l'utilisateur commun.
 
@@ -333,7 +347,7 @@ docker compose up -d
 
 **Aucune configuration nécessaire.** L'identifiant et le mot de passe de l'interface sont ceux de `QBIT_USER` et `QBIT_PASS` dans votre `.env` : ils sont appliqués à chaque démarrage du conteneur, et le backend y accède automatiquement.
 
-Pour consulter vos téléchargements directement dans qBittorrent, rendez-vous sur http://IP_SERVEUR_IA:8080 :
+Pour consulter vos téléchargements directement dans qBittorrent, rendez-vous sur http://IP_SERVEUR_DOWNLOAD:8080 :
 
 ![Connexion à qBittorrent](./pictures/14.auth-qbit.png)
 
@@ -343,7 +357,7 @@ Pour changer le mot de passe, modifiez `QBIT_PASS` dans le `.env` puis relancez 
 
 ### L'interface WebUI de CineBrain
 
-Accédez à la page web de votre outil via http://IP_SERVEUR_IA:3000 pour lancer vos recherches. L'interface reprend le style de Jellyfin : le menu à gauche donne accès à **Ma liste**, **Téléchargements**, **Éditeur JSON** et **Logs**.
+Accédez à la page web de votre outil via http://IP_SERVEUR_DOWNLOAD:3000 pour lancer vos recherches. L'interface reprend le style de Jellyfin : le menu à gauche donne accès à **Ma liste**, **Téléchargements**, **Éditeur JSON** et **Logs**.
 
 ![Interface WebUI de CineBrain](./pictures/16.web-ui.png)
 
@@ -357,7 +371,7 @@ Le titre apparaît alors dans **Ma liste**. Les onglets **Tous / Films / Séries
 
 ![Film ajouté à la liste](./pictures/18.wishlist.png)
 
-Cliquez sur **Lancer la recherche** pour laisser ensuite l'intelligence artificielle rechercher le film dans vos sources légales et le télécharger de manière 100% autonome.
+Cliquez sur **Lancer la recherche** pour que CineBrain recherche le film dans vos sources légales et le télécharge de manière 100% autonome.
 
 ### Suivi des téléchargements
 

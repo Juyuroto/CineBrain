@@ -15,7 +15,7 @@ services:
       - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
       - WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES}
       - SERVER_CITIES=${SERVER_CITIES}
-      - TZ=${TZ:-Europe/Brussels}
+      - TZ=${TZ:-Europe/Zurich}
       - FIREWALL_OUTBOUND_SUBNETS=${LAN_SUBNET}
       - DOT=on
       - BLOCK_MALICIOUS=off
@@ -33,21 +33,21 @@ services:
     environment:
       - PUID=1000
       - PGID=1000
-      - TZ=${TZ:-Europe/Brussels}
+      - TZ=${TZ:-Europe/Zurich}
     volumes:
       - ./config/prowlarr:/config
     depends_on:
       - vpn
 
   torrent:
-    container_name: cinebrainrent
+    container_name: cinebrain_torrent
     image: fubooki/cinebrain:qbittorrent
     restart: unless-stopped
     network_mode: "service:vpn"
     environment:
       - PUID=1000
       - PGID=1000
-      - TZ=${TZ:-Europe/Brussels}
+      - TZ=${TZ:-Europe/Zurich}
       - WEBUI_PORT=8080
       - QBIT_USER=${QBIT_USER}
       - QBIT_PASS=${QBIT_PASS}
@@ -57,31 +57,13 @@ services:
     depends_on:
       - vpn
 
-  ollama:
-    container_name: cinebrain_ollama
-    image: fubooki/cinebrain:ollama
-    restart: unless-stopped
-    network_mode: "service:vpn"
-    volumes:
-      - ./config/ollama_data:/root/.ollama
-    environment:
-      - OLLAMA_MODEL=${OLLAMA_MODEL}
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-
   backend:
     container_name: cinebrain_backend
     image: fubooki/cinebrain:backend
     restart: unless-stopped
     network_mode: "service:vpn"
     environment:
-      - OLLAMA_HOST=http://localhost:11434
-      - OLLAMA_MODEL=${OLLAMA_MODEL}
+      - TMDB_API_KEY=${TMDB_API_KEY}
       - PROWLARR_HOST=http://localhost:9696
       - PROWLARR_API_KEY=${PROWLARR_API_KEY}
       - QBIT_HOST=${QBIT_HOST}
@@ -91,6 +73,7 @@ services:
       - DIR_JELLYFIN=${DIR_JELLYFIN}
       - JELLYFIN_HOST=${JELLYFIN_HOST}
       - JELLYFIN_USER=${JELLYFIN_USER}
+      - JELLYFIN_API_KEY=${JELLYFIN_API_KEY}
       - TRANSFER_CHECK_INTERVAL=300
     volumes:
       - ./config/temp_downloads:/downloads
@@ -100,7 +83,6 @@ services:
       - vpn
       - prowlarr
       - torrent
-      - ollama
 
   frontend:
     container_name: cinebrain_frontend
