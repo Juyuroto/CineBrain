@@ -7,8 +7,6 @@ services:
     ports:
       - 8080:8080/tcp # Accès qBittorrent
       - 9696:9696/tcp # Accès Prowlarr
-    dns:
-      - 1.1.1.1
     environment:
       - VPN_SERVICE_PROVIDER=mullvad
       - VPN_TYPE=wireguard
@@ -17,10 +15,7 @@ services:
       - SERVER_CITIES=${SERVER_CITIES}
       - TZ=${TZ:-Europe/Zurich}
       - FIREWALL_OUTBOUND_SUBNETS=${LAN_SUBNET}
-      - DOT=on
       - BLOCK_MALICIOUS=off
-      - DNS_KEEP_NAMESERVER=on
-      - DNS_ADDRESS=1.1.1.1
       - 'HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"none"}'
     devices:
       - /dev/net/tun:/dev/net/tun
