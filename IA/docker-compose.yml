@@ -2,6 +2,7 @@ services:
   vpn:
     container_name: cinebrain_vpn
     image: qmcgaw/gluetun:latest
+    restart: unless-stopped
     cap_add:
       - NET_ADMIN
     ports:
@@ -16,7 +17,7 @@ services:
       - TZ=${TZ:-Europe/Zurich}
       - FIREWALL_OUTBOUND_SUBNETS=${LAN_SUBNET}
       - BLOCK_MALICIOUS=off
-      - 'HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"none"}'
+      - 'HTTP_CONTROL_SERVER_AUTH_DFAULT_ROLE={"auth":"none"}'
     devices:
       - /dev/net/tun:/dev/net/tun
 
@@ -32,7 +33,8 @@ services:
     volumes:
       - ./config/prowlarr:/config
     depends_on:
-      - vpn
+      vpn:
+        condition: service_healthy
 
   torrent:
     container_name: cinebrain_torrent
@@ -50,7 +52,8 @@ services:
       - ./config/qbittorrent:/config
       - ./config/temp_downloads:/downloads
     depends_on:
-      - vpn
+      vpn:
+        condition: service_healthy
 
   backend:
     container_name: cinebrain_backend
@@ -75,9 +78,12 @@ services:
       - ./config:/app/config
       - ~/.ssh:/root/.ssh:ro
     depends_on:
-      - vpn
-      - prowlarr
-      - torrent
+      vpn:
+        condition: service_healthy
+      prowlarr:
+        condition: service_started
+      torrent:
+        condition: service_started
 
   frontend:
     container_name: cinebrain_frontend

@@ -234,6 +234,7 @@ Chaque dossier de `config/temp_downloads/` devient un utilisateur sélectionnabl
 
 ```bash
 mkdir -p config/temp_downloads/User-1 config/temp_downloads/User-2
+chown -R 1000:1000 config/temp_downloads   # PUID/PGID de qBittorrent dans le compose
 ```
 
 ### Remplir le `.env`
