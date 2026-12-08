@@ -4,44 +4,29 @@
   <img src="./pictures/cinebrain-icon.svg" width="140" alt="Logo CineBrain">
 </p>
 
-**CineBrain** est un écosystème qui combine Jellyfin et un pipeline de recherche/téléchargement automatisé pour organiser et visionner sa médiathèque personnelle.
+**CineBrain** combine Jellyfin et un pipeline de recherche et de téléchargement automatisé pour organiser et regarder sa médiathèque personnelle.
 
 <p align="center">
   <img src="./pictures/16.web-ui.png" alt="Marketplace de CineBrain : grille d'affiches de films et de séries avec un bouton Télécharger">
 </p>
 
 > [!IMPORTANT]
-> **Usage légal uniquement.** CineBrain est un outil d'automatisation : il ne fournit aucun contenu. Utilisez-le uniquement pour des œuvres que vous avez le droit de télécharger : films du domaine public, œuvres sous licence libre (Creative Commons…), contenus dont vous détenez les droits ou dont l'ayant droit autorise la diffusion. Configurez uniquement des sources légales, et respectez le droit d'auteur en vigueur dans votre pays. Vous êtes seul responsable de l'usage que vous en faites.
+> **Usage légal uniquement.** CineBrain automatise, il ne fournit aucun contenu. Utilisez-le seulement pour des œuvres que vous avez le droit de télécharger (domaine public, licences libres comme Creative Commons, contenus dont vous avez les droits ou l'autorisation), avec des sources légales et dans le respect du droit d'auteur de votre pays. Vous êtes seul responsable de l'usage que vous en faites.
 
 ---
 
 ## Pourquoi ce projet ?
 
-L'objectif de **CineBrain** est d'éliminer la complexité liée à la récupération et à la gestion manuelle de films et séries libres de droits :
+- **Recherche simplifiée** : plus besoin de fouiller plusieurs catalogues légaux ni de vérifier la qualité ou la langue.
+- **Tout est automatique** : recherche, téléchargement derrière un VPN, rangement des dossiers et transfert vers Jellyfin.
+- **Prêt à regarder** : le média apparaît tout seul dans Jellyfin, sur TV, PC ou smartphone.
 
-- **Recherche simplifiée** : Plus besoin de chercher manuellement dans plusieurs catalogues légaux (domaine public, licences libres), de vérifier la qualité ou la langue.
-- **Automatisation totale** : De la demande initiale de l'utilisateur jusqu'à la mise à disposition finale dans la médiathèque Jellyfin, tout le pipeline (recherche, téléchargement via un tunnel VPN pour protéger la vie privée, organisation des dossiers, transfert sécurisé) est géré automatiquement.
-- **Confort de visionnage** : Une fois le média prêt, il apparaît directement dans Jellyfin, prêt à être regardé sur votre TV, PC ou smartphone.
+## Architecture
 
----
+Deux blocs indépendants :
 
-## Architecture globale
-
-Le projet repose sur deux blocs indépendants, chacun sur son propre serveur :
-
-1. **Serveur média — Jellyfin** : héberge, indexe et diffuse la médiathèque.
-2. **Serveur Download** : reçoit les demandes, effectue la recherche et le téléchargement, puis dépose les fichiers organisés dans le dossier surveillé par Jellyfin.
-
-## Prérequis matériels
-
-Vous pouvez déployer ce projet selon **deux topologies au choix** :
-
-| Configuration | Description |
-| :--- | :--- |
-| **2 Serveurs / PC (Recommandé)** | **Serveur 1** : Dédié au VPN et aux téléchargements.<br>**Serveur 2** : Dédié au stockage et au serveur média Jellyfin.<br>*C'est la meilleure option pour isoler le réseau VPN et garantir une fluidité optimale lors du transcodage vidéo.* |
-| **1 Serveur / PC** | L'ensemble des services (Téléchargement + Jellyfin) tourne sur une seule et même machine suffisamment puissante. |
-
-**Remarque** : Il est fortement conseillé d'utiliser **deux machines suffisamment puissantes** pour séparer le flux de téléchargement/VPN des performances de lecture vidéo de Jellyfin.
+1. **Serveur Jellyfin** : héberge, indexe et diffuse la médiathèque.
+2. **Serveur Download** : cherche, télécharge, puis dépose les fichiers rangés dans le dossier lu par Jellyfin.
 
 ```
 ┌───────────────────────┐        ┌──────────────────────────┐
@@ -51,13 +36,18 @@ Vous pouvez déployer ce projet selon **deux topologies au choix** :
 └───────────────────────┘        └──────────────────────────┘
 ```
 
+Deux façons de déployer :
+
+- **2 machines (recommandé)** : une pour le VPN et les téléchargements, une pour le stockage et Jellyfin. Le réseau VPN est isolé et la lecture reste fluide.
+- **1 machine** : tout sur le même serveur, s'il est assez puissant.
+
 ---
 
 # Partie 1 — Jellyfin
 
 ## Structure des dossiers
 
-Jellyfin s'appuie sur une arborescence stricte pour bien reconnaître séries et films :
+Jellyfin a besoin d'une arborescence stricte pour reconnaître séries et films :
 
 ```text
 /mnt/contenu/
@@ -75,20 +65,16 @@ Jellyfin s'appuie sur une arborescence stricte pour bien reconnaître séries et
     ├── Movie-1/
     └── Movie-2/
 ```
+
 ## 1. Préparation de la machine Debian
 
-Config utilisée pour cette machine Debian :
-
-| Ressource | Allocation |
-|---|---|
-| vCPU | à ajuster selon le nombre de flux simultanés visés |
-| RAM | dimensionnée selon l'usage réel (voir historique de conso dans Grafana avant de fixer une valeur définitive) |
-| Disque système | 20-30 Go suffit (Jellyfin lui-même est léger) |
-| Stockage média | monté séparément, voir section suivante |
+- **Disque système** : 20 à 30 Go suffisent.
+- **vCPU et RAM** : selon le nombre de lectures simultanées.
+- **Stockage des médias** : monté à part (étape suivante).
 
 ## 2. Montage du stockage média
 
-Le dossier `/mnt/contenu` (monté dans le conteneur sur `/data/movies`) doit provenir du stockage dédié (disque secondaire ou partage NFS/TrueNAS), pas du disque système de la machine Linux.
+`/mnt/contenu` doit se trouver sur le stockage dédié (disque secondaire ou partage NFS/TrueNAS), pas sur le disque système.
 
 ```bash
 sudo mkdir -p /mnt/contenu
@@ -121,42 +107,31 @@ docker compose up --build -d
 
 ## 4. Premier accès et assistant de configuration
 
-Accès via `http://IP_DE_LA_MACHINE:8096`. L'assistant demande :
-- Nom du Serveur
-- Langue de l'interface
-- Création du compte administrateur
-- Ajout des bibliothèques (pointer vers `/mnt/contenu/Serie` et les dossiers `User-X`)
+Ouvrir `http://IP_DE_LA_MACHINE:8096` et suivre l'assistant : nom du serveur, langue, compte administrateur, puis bibliothèques (`/mnt/contenu/Serie` et les dossiers `User-X`).
 
 | Langue + Nom | Compte admin |
 |---|---|
 | ![Choix de la langue](./pictures/1.name-langue.png) | ![Création du compte admin](./pictures/2.setup-admin.png) |
- 
+
 | Préférence des metadatas | Accès distant |
 |---|---|
 | ![Ajout des bibliothèques](./pictures/3.metadata.png) | ![Résumé de l'assistant](./pictures/4.finish.png) |
 
 ## 5. Login + Config
 
-Pour commencer la configuration, se connecter avec le compte **root** créé précédemment.
+Se connecter avec le compte **root** créé précédemment, puis cliquer sur l'icône du profil (en haut à droite) → **Dashboard**.
 
-En haut à droite, cliquer sur l'icon du profile puis cliquer sur **Dashboard**
-
-![Ajout d'une bibliothèque](./pictures/5.dashboard.png)
-
+![Accès au Dashboard](./pictures/5.dashboard.png)
 
 ## 6. Configuration des bibliothèques
 
-Pour chaque dossier ajouté, choisir le bon type de contenu (Séries / Films) afin que Jellyfin applique le bon système de reconnaissance (affiches, résumés, épisodes).
+Pour chaque dossier ajouté, choisir le bon type de contenu (Séries ou Films) : Jellyfin en déduit les affiches, les résumés et les épisodes.
 
 ![Ajout d'une bibliothèque](./pictures/6.add-library.png)
 
 ## 7. Ajout d'une bibliothèque
 
-Nous allons créer une bibliothèque dédiée pour chaque utilisateur.
-
-Nous avons pour exemple user_1 qui veut avoir des films uniquement sur son compte, non pas accessible par tout les autres utilisateurs qui ont accès au serveur jellyfin.
-
-Avant de créer la bibliothèque dans Jellyfin, il faut d'abord créer le dossier dédié sur le serveur, dans le point de montage prévu pour les médias :
+Chaque utilisateur a sa propre bibliothèque, invisible des autres. Créer d'abord son dossier sur le serveur, puis l'ajouter comme bibliothèque dans Jellyfin :
 
 ```bash
 mkdir -p /mnt/contenu/user_1
@@ -164,43 +139,39 @@ mkdir -p /mnt/contenu/user_1
 
 | Lib user_1 | Dossier user_1 |
 |---|---|
-| ![Choix de la langue](./pictures/7.lib-user_1.png) | ![Création du compte admin](./pictures/8.folder-user_1.png) |
+| ![Bibliothèque de user_1](./pictures/7.lib-user_1.png) | ![Dossier de user_1](./pictures/8.folder-user_1.png) |
 
 ## 8. Création des comptes utilisateurs
 
-Un compte par utilisateur (`User-1`, `User-2`...) dans **Tableau de bord → Utilisateurs**, avec accès restreint à ses propres dossiers si besoin de séparation.
+Créer un compte par utilisateur (`User-1`, `User-2`...) dans **Tableau de bord → Utilisateurs** et ne cocher que sa bibliothèque dans **libraries**. Ne JAMAIS activer **Enable access all libraries**.
 
 ![Gestion des utilisateurs](./pictures/9.create-user.png)
 
-La lib concerné s'affichera dans **libraries**, surtout ne JAMAIS mettre **Enable access all libraries**
-
 ## 9. Clé API pour CineBrain
 
-Pour que les films et séries téléchargés apparaissent **automatiquement** dans Jellyfin (sans lancer d'analyse des bibliothèques à la main), CineBrain a besoin d'une clé API :
+Avec une clé API, les médias téléchargés apparaissent dans Jellyfin sans analyse manuelle des bibliothèques :
 
 1. **Tableau de bord** → **Clés API** → **+**
 2. Donner un nom (ex. `CineBrain`) puis valider
-3. Copier la clé générée : elle ira dans `JELLYFIN_API_KEY` du `.env` du serveur Download (Partie 2)
+3. Copier la clé : elle ira dans `JELLYFIN_API_KEY` du `.env` du serveur Download (Partie 2)
 
 ## 10. Vérification finale
 
-- Lecture d'un fichier tecontenust depuis un navigateur
-- Lecture depuis l'app mobile/TV Jellyfin
-- Vérification que le transcodage fonctionne (si activé) sur un appareil ne supportant pas le format source
+- Lire un fichier test depuis un navigateur.
+- Lire depuis l'app mobile ou TV Jellyfin.
+- Si le transcodage est activé, le tester sur un appareil qui ne lit pas le format source.
 
 ---
 
 # Partie 2 — Téléchargement
 
-Cette partie est hébergée sur la seconde machine (**Serveur Download**). Elle rassemble le tunnel sécurisé (Gluetun VPN), les indexeurs (Prowlarr), le client de téléchargement (qBittorrent) et le backend d'automatisation.
-
----
+Sur la seconde machine (**Serveur Download**) : le VPN (Gluetun), les indexeurs (Prowlarr), le client de téléchargement (qBittorrent) et le backend CineBrain.
 
 ## 1. Prérequis
 
 - **Docker** et **Docker Compose**
 - **Un compte VPN Mullvad** (clé WireGuard)
-- **Un accès SSH par clé** vers le serveur Jellyfin, pour le transfert automatique des fichiers :
+- **Un accès SSH par clé** vers le serveur Jellyfin, pour le transfert des fichiers :
 
 ```bash
 # Sur le serveur Download
@@ -210,7 +181,7 @@ ssh-copy-id -i ~/.ssh/id_ed25519.pub UTILISATEUR@IP_SERVEUR_JELLYFIN
 
 ## 2. Installation
 
-Tout le code (backend, interface web, script de démarrage de qBittorrent) est déjà inclus dans les images Docker : vous n'avez besoin que de **deux fichiers** et d'un dossier `config/`.
+Tout le code est dans les images Docker : il suffit de **deux fichiers** et d'un dossier `config/`.
 
 ```text
 /opt/cinebrain/
@@ -222,7 +193,7 @@ Tout le code (backend, interface web, script de démarrage de qBittorrent) est d
         └── User-2/
 ```
 
-Les autres éléments de `config/` (`qbittorrent/`, `prowlarr/`, `catalogue.json`) sont créés automatiquement au premier démarrage.
+Le reste de `config/` (`qbittorrent/`, `prowlarr/`, `catalogue.json`) est créé au premier démarrage.
 
 ### Récupérer les fichiers
 
@@ -234,7 +205,7 @@ curl -o .env https://raw.githubusercontent.com/Juyuroto/CineBrain/main/IA/.env.e
 
 ### Créer les dossiers utilisateurs
 
-Chaque dossier de `config/temp_downloads/` devient un utilisateur sélectionnable dans l'interface. Les médias de cet utilisateur sont ensuite déposés dans `DIR_JELLYFIN/<utilisateur>/` sur le serveur Jellyfin : utilisez donc les mêmes noms que les dossiers créés dans la Partie 1.
+Chaque dossier de `config/temp_downloads/` devient un utilisateur de l'interface. Ses médias arrivent dans `DIR_JELLYFIN/<utilisateur>/` sur le serveur Jellyfin : reprenez les noms de dossiers de la Partie 1.
 
 ```bash
 mkdir -p config/temp_downloads/User-1 config/temp_downloads/User-2
@@ -249,28 +220,26 @@ nano .env
 
 | Variable | Rôle |
 | --- | --- |
-| `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES`, `SERVER_CITIES` | Connexion au VPN Mullvad (fichier de configuration WireGuard fourni par Mullvad) |
-| `LAN_SUBNET` | Votre réseau local (ex. `192.168.1.0/24`) : le VPN bloque tout le reste, ce réglage permet au backend de joindre le serveur Jellyfin |
-| `TZ` | Fuseau horaire des conteneurs (`Europe/Zurich` par défaut) |
-| `Frontend_Port` | Port de l'interface web de CineBrain (`3000` par défaut) |
-| `QBIT_USER`, `QBIT_PASS` | Identifiant et mot de passe de qBittorrent, **appliqués automatiquement** (6 caractères minimum) |
-| `TMDB_API_KEY` | Clé API TMDB (gratuite, voir [Obtenir la clé API TMDB](#obtenir-la-clé-api-tmdb)) : corrige les fautes de titre et complète titre original et année. Vide = titre utilisé tel que saisi |
-| `PROWLARR_API_KEY` | Clé API de Prowlarr, à renseigner après sa configuration (étape 4) |
-| `JELLYFIN_HOST`, `JELLYFIN_USER` | Adresse IP du serveur Jellyfin et utilisateur SSH utilisé pour le transfert |
-| `JELLYFIN_API_KEY` | Clé API Jellyfin (Partie 1, étape 9) : les bibliothèques sont mises à jour après chaque transfert |
+| `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES`, `SERVER_CITIES` | Connexion au VPN Mullvad (valeurs du fichier WireGuard fourni par Mullvad) |
+| `LAN_SUBNET` | Votre réseau local (ex. `192.168.1.0/24`), pour que le backend joigne le serveur Jellyfin malgré le VPN |
+| `TZ` | Fuseau horaire (`Europe/Zurich` par défaut) |
+| `Frontend_Port` | Port de l'interface web (`3000` par défaut) |
+| `QBIT_USER`, `QBIT_PASS` | Identifiants de qBittorrent, appliqués automatiquement (6 caractères minimum) |
+| `TMDB_API_KEY` | Clé API TMDB, gratuite (voir [Obtenir la clé API TMDB](#obtenir-la-clé-api-tmdb)) : affiches et titres officiels |
+| `PROWLARR_API_KEY` | Clé API de Prowlarr, à renseigner après l'étape 4 |
+| `JELLYFIN_HOST`, `JELLYFIN_USER` | IP du serveur Jellyfin et utilisateur SSH du transfert |
+| `JELLYFIN_API_KEY` | Clé API Jellyfin (Partie 1, étape 9) : bibliothèques mises à jour après chaque transfert |
 | `DIR_JELLYFIN` | Dossier des bibliothèques sur le serveur Jellyfin (ex. `/mnt/contenu`) |
 
 ### Obtenir la clé API TMDB
 
-TMDB est une base de données de films et séries. CineBrain l'interroge pour retrouver le bon titre quand il est mal orthographié, et pour compléter le titre original et l'année. La clé est gratuite :
+TMDB est une base de données de films et séries. CineBrain y prend les affiches, les titres officiels et la liste des œuvres à chercher sur vos indexeurs. La clé est gratuite :
 
-1. Créer un compte sur [themoviedb.org](https://www.themoviedb.org/signup) et valider l'e-mail de confirmation.
-2. Aller sur [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) (menu du profil → **Paramètres** → **API**).
-3. Cliquer sur **Create** (demande de clé), choisir l'usage **Developer**, accepter les conditions et remplir le formulaire (usage personnel, non commercial).
-4. Copier la **clé d'API** (*API Key*) ou le **jeton d'accès en lecture** (*API Read Access Token*) : les deux fonctionnent.
-5. Coller la valeur dans `TMDB_API_KEY` du `.env`.
+1. Créer un compte sur [themoviedb.org](https://www.themoviedb.org/signup) et valider l'e-mail.
+2. Aller sur [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api), cliquer sur **Create**, choisir l'usage **Developer** et remplir le formulaire (usage personnel, non commercial).
+3. Copier la **clé d'API** ou le **jeton d'accès en lecture** (les deux fonctionnent) dans `TMDB_API_KEY` du `.env`.
 
-Sans clé, CineBrain fonctionne quand même, mais cherche le titre exactement tel que vous l'avez saisi.
+Sans clé, CineBrain fonctionne quand même, mais sans affiches, avec des titres tirés des noms de fichiers et un catalogue moins fourni.
 
 ### Démarrer la stack
 
@@ -287,7 +256,7 @@ docker compose up -d
 
 ## 3. Fonctionnement du pipeline automatisé
 
-Le code va exécuté dans le backend l'orchestration des actions suivantes :
+Le backend enchaîne les étapes suivantes :
 
 ```text
 [ Demande Utilisateur ]
@@ -308,29 +277,28 @@ Le code va exécuté dans le backend l'orchestration des actions suivantes :
 [ Transfert SCP ] ────────▶ Copie sécurisée vers Serveur Jellyfin (/mnt/contenu/...)
 ```
 
-Logique de nettoyage et de transfert sécurisé
+Règles appliquées à la livraison :
 
-Le script applique des règles strictes lors de la livraison :
-- Détection de type : Identification automatique des séries (S01E01, Saison 1) et des films.
-- Nettoyage des tags : Suppression des éléments superflus (1080p, WEB-DL, x264, noms de sites web) sans détruire l'extension du fichier ni l'année ((1997)).
-- Gestion des extras : Si un film contient des bonus (Featurettes, Storyboards), les fichiers conservent leurs noms individuels pour éviter d'être écrasés.
-- Livraison distante : Création automatique du dossier cible via SSH puis transfert direct avec scp
+- **Type** : séries (S01E01, Saison 1) et films reconnus automatiquement.
+- **Nom** : tags superflus retirés (1080p, WEB-DL, x264, nom de site), extension et année conservées.
+- **Bonus** : les fichiers bonus d'un film (Featurettes, Storyboards) gardent leur nom.
+- **Livraison** : dossier cible créé par SSH, puis copie par `scp`.
 
 ## 4. Configuration Prowlarr
 
 ### Connexion et clé API
 
-Accéder à Prowlarr via http://IP_SERVEUR_DOWNLOAD:9696 pour configurer la recherche automatisée :
+Ouvrir http://IP_SERVEUR_DOWNLOAD:9696 :
 
-1. Lorsqu'on arrive sur l'interface de Prowlarr, on crée l'utilisateur commun.
+1. Créer l'utilisateur commun.
 
 ![Création du user](./pictures/10.auth-prowlarr.png)
 
-2. Une fois connecté, se rendre dans **Settings** → **General** pour copier la **clé API**.
+2. Dans **Settings** → **General**, copier la **clé API**.
 
 ![Clé API de Prowlarr](./pictures/11.api-key.png)
 
-3. Coller cette clé dans `PROWLARR_API_KEY` du `.env`, puis relancer la stack pour que le backend la prenne en compte :
+3. La coller dans `PROWLARR_API_KEY` du `.env`, puis relancer la stack :
 
 ```bash
 docker compose up -d
@@ -342,61 +310,53 @@ docker compose up -d
 
 ![Ajout des catégories](./pictures/12.add-indexers.png)
 
-2. Dans **Indexers** → **Add Indexer**, ajouter **uniquement des sources légales** :
-  - Par exemple **Internet Archive**, qui propose des films du domaine public et des œuvres sous licence libre.
-  - N'ajoutez jamais d'indexeur qui diffuse des œuvres protégées sans l'autorisation des ayants droit.
+2. Dans **Indexers** → **Add Indexer**, ajouter **uniquement des sources légales**, par exemple **Internet Archive** (domaine public et licences libres). N'ajoutez jamais d'indexeur qui diffuse des œuvres protégées sans l'autorisation des ayants droit.
 
 ![Ajout d'un indexer](./pictures/13.add.website.png)
 
 ## 5. qBittorrent
 
-**Aucune configuration nécessaire.** L'identifiant et le mot de passe de l'interface sont ceux de `QBIT_USER` et `QBIT_PASS` dans votre `.env` : ils sont appliqués à chaque démarrage du conteneur, et le backend y accède automatiquement.
+**Rien à configurer.** L'identifiant et le mot de passe sont ceux de `QBIT_USER` et `QBIT_PASS` du `.env`, appliqués à chaque démarrage. Pour changer le mot de passe, modifiez `QBIT_PASS` puis relancez `docker compose up -d`.
 
-Pour consulter vos téléchargements directement dans qBittorrent, rendez-vous sur http://IP_SERVEUR_DOWNLOAD:8080 :
+L'interface de qBittorrent est sur http://IP_SERVEUR_DOWNLOAD:8080 :
 
 ![Connexion à qBittorrent](./pictures/14.auth-qbit.png)
-
-Pour changer le mot de passe, modifiez `QBIT_PASS` dans le `.env` puis relancez `docker compose up -d`.
 
 ## 6. Ajouter et profiter de vos médias
 
 ### L'interface WebUI de CineBrain
 
-Accédez à la page web de votre outil via http://IP_SERVEUR_DOWNLOAD:3000 pour parcourir les titres disponibles. L'interface reprend le style de Jellyfin : le menu à gauche donne accès au **Marketplace**, aux **Téléchargements**, aux **Filtres de recherche** et aux **Logs**.
+Ouvrez http://IP_SERVEUR_DOWNLOAD:3000. Le menu de gauche donne accès au **Marketplace**, aux **Téléchargements**, aux **Filtres de recherche** et aux **Logs**.
 
 ![Marketplace de CineBrain : menu à gauche, grille d'affiches, indicateur VPN en haut à droite](./pictures/16.web-ui.png)
 
-En haut à droite, l'icône du VPN porte une pastille d'état : **verte** quand le tunnel est connecté, **rouge** (clignotante) s'il est coupé. En survolant l'icône, vous voyez l'IP publique et le pays du VPN.
+- **Marketplace** : les films et séries présents sur vos indexeurs, avec affiche et titre officiel. Le catalogue se construit en arrière-plan (plusieurs dizaines de minutes la première fois) et il est enregistré dans `config/catalogue.json` : il est repris tel quel après un redémarrage ou une mise à jour.
+- **Onglets et langue** : **Tous / Films / Séries** filtrent la grille ; le sélecteur (FR, VO, EN) ne garde que les titres disponibles dans cette langue. Une série n'a qu'une carte, avec son nombre de saisons disponibles.
+- **VPN** : en haut à droite, pastille **verte** si le tunnel est connecté, **rouge** s'il est coupé (IP et pays au survol). VPN coupé, CineBrain suspend tout sans rien perdre, puis reprend seul à son retour.
 
-Si le VPN est coupé (abonnement épuisé, tunnel tombé), CineBrain suspend tout : le Marketplace et le bouton **Télécharger** répondent « VPN coupé », les recherches, les transferts et les relances s'arrêtent, et les téléchargements en cours sont conservés. Tout reprend seul au retour du VPN.
-
-Le **Marketplace** affiche les films et les séries présents sur vos indexeurs, avec leur affiche et leur titre officiel. CineBrain construit ce catalogue en arrière-plan : au démarrage puis toutes les 6 heures, il interroge les indexeurs requête après requête, et les titres apparaissent au fur et à mesure (la première construction peut prendre plusieurs dizaines de minutes). Le catalogue est enregistré sur disque dans `config/catalogue.json` (toutes les 30 minutes quand il a changé, après chaque recherche lancée depuis la barre, et à l'arrêt) : après un redémarrage ou une mise à jour de l'image, CineBrain repart de ce fichier au lieu de tout réexplorer.
-
-Le champ **Filtrer les titres** filtre aussitôt ce qui est déjà affiché. Si un titre manque, inutile d'attendre que l'exploration y arrive : 1,5 seconde après votre dernière frappe (3 caractères minimum), CineBrain lance tout seul une recherche de ce titre sur vos indexeurs, et les résultats s'ajoutent à la grille dès qu'ils arrivent. Une seule recherche tourne à la fois ; la suivante part quand la précédente est finie.
+**Trouver un titre.** Le champ **Filtrer les titres** filtre aussitôt la grille. Si le titre n'y est pas, CineBrain le cherche tout seul sur vos indexeurs 1,5 seconde après votre dernière frappe (3 caractères minimum) et l'ajoute à la grille. Une seule recherche tourne à la fois.
 
 ![Recherche automatique d'un titre absent du catalogue](./pictures/21.search.png)
 
-Les onglets **Tous / Films / Séries** filtrent la grille, et le sélecteur de langue (FR, VO, EN) ne garde que les titres disponibles dans cette langue. Une série n'a qu'une carte, qui indique le nombre de saisons disponibles en pack complet.
-
-Rien n'est téléchargé tout seul : cliquez sur **Télécharger** sous une affiche, choisissez l'utilisateur (et la saison pour une série), et CineBrain prend la meilleure version du titre (qualité, sources, filtres de recherche), puis la range dans la bibliothèque Jellyfin de cet utilisateur.
+**Télécharger.** Rien n'est téléchargé tout seul. Cliquez sur **Télécharger**, choisissez l'utilisateur (et la saison pour une série) : CineBrain prend la meilleure version et la range dans la bibliothèque Jellyfin de cet utilisateur.
 
 ![Fenêtre Télécharger : choix de la saison et de l'utilisateur](./pictures/20.download.png)
 
 ### Suivi des téléchargements
 
-La page **Téléchargements** affiche en temps réel les torrents en cours dans qBittorrent : progression, taille, vitesse et temps restant. Un résumé indique le nombre de téléchargements en cours, terminés et en erreur, ainsi que la vitesse totale. Vous pouvez filtrer par état (en cours, terminés, erreurs).
+La page **Téléchargements** suit en temps réel les torrents de qBittorrent : progression, taille, vitesse, temps restant, avec un résumé et un filtre par état (en cours, terminés, erreurs).
 
 ![Suivi des téléchargements](./pictures/19.downloads.png)
 
 ### Filtres de recherche
 
-L'entrée **Filtres de recherche** du menu impose une qualité (720p, 1080p ou 4K) et une taille maximale par film à tous les titres du Marketplace. Laissez les champs vides pour ne rien limiter ; la taille maximale ne s'applique pas aux séries.
+**Filtres de recherche** impose une qualité (720p, 1080p ou 4K) et une taille maximale par film à tout le Marketplace. Champs vides = aucune limite ; la taille ne s'applique pas aux séries.
 
 ![Filtres de recherche : qualité et taille maximale par film](./pictures/22.filters.png)
 
 ### Logs du backend
 
-L'entrée **Logs** du menu ouvre les logs du backend en direct. Vous pouvez les filtrer par niveau (Info, Avertissements, Erreurs) pour suivre chaque étape : recherche, ajout dans qBittorrent, transfert vers Jellyfin.
+**Logs** affiche les logs du backend en direct, filtrables par niveau (Info, Avertissements, Erreurs) : recherche, ajout dans qBittorrent, transfert vers Jellyfin.
 
 ![Logs du backend en direct](./pictures/23.logs.png)
 
@@ -404,4 +364,4 @@ L'entrée **Logs** du menu ouvre les logs du backend en direct. Vous pouvez les 
 
 ## C'est prêt !
 
-Vous n'avez plus rien à faire. Une fois le téléchargement et le nettoyage terminés, le fichier apparaîtra automatiquement et proprement dans l'interface de votre serveur Jellyfin. Profitez de votre séance !
+Une fois le téléchargement terminé, le fichier apparaît tout seul dans Jellyfin. Bonne séance !
