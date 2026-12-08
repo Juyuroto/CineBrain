@@ -6,6 +6,10 @@
 
 **CineBrain** est un écosystème qui combine Jellyfin et un pipeline de recherche/téléchargement automatisé pour organiser et visionner sa médiathèque personnelle.
 
+<p align="center">
+  <img src="./pictures/16.web-ui.png" alt="Marketplace de CineBrain : grille d'affiches de films et de séries avec un bouton Télécharger">
+</p>
+
 > [!IMPORTANT]
 > **Usage légal uniquement.** CineBrain est un outil d'automatisation : il ne fournit aucun contenu. Utilisez-le uniquement pour des œuvres que vous avez le droit de télécharger : films du domaine public, œuvres sous licence libre (Creative Commons…), contenus dont vous détenez les droits ou dont l'ayant droit autorise la diffusion. Configurez uniquement des sources légales, et respectez le droit d'auteur en vigueur dans votre pays. Vous êtes seul responsable de l'usage que vous en faites.
 
@@ -218,7 +222,7 @@ Tout le code (backend, interface web, script de démarrage de qBittorrent) est d
         └── User-2/
 ```
 
-Les autres éléments de `config/` (`wishlist.json`, `qbittorrent/`, `prowlarr/`) sont créés automatiquement au premier démarrage.
+Les autres éléments de `config/` (`qbittorrent/`, `prowlarr/`, `catalogue.json`) sont créés automatiquement au premier démarrage.
 
 ### Récupérer les fichiers
 
@@ -358,21 +362,25 @@ Pour changer le mot de passe, modifiez `QBIT_PASS` dans le `.env` puis relancez 
 
 ### L'interface WebUI de CineBrain
 
-Accédez à la page web de votre outil via http://IP_SERVEUR_DOWNLOAD:3000 pour lancer vos recherches. L'interface reprend le style de Jellyfin : le menu à gauche donne accès à **Ma liste**, **Téléchargements**, **Éditeur JSON** et **Logs**.
+Accédez à la page web de votre outil via http://IP_SERVEUR_DOWNLOAD:3000 pour parcourir les titres disponibles. L'interface reprend le style de Jellyfin : le menu à gauche donne accès au **Marketplace**, aux **Téléchargements**, aux **Filtres de recherche** et aux **Logs**.
 
-![Interface WebUI de CineBrain](./pictures/16.web-ui.png)
+![Marketplace de CineBrain : menu à gauche, grille d'affiches, indicateur VPN en haut à droite](./pictures/16.web-ui.png)
 
 En haut à droite, l'icône du VPN porte une pastille d'état : **verte** quand le tunnel est connecté, **rouge** (clignotante) s'il est coupé. En survolant l'icône, vous voyez l'IP publique et le pays du VPN.
 
-Cliquez sur **Ajouter**, renseignez le type de contenu, le titre, l'année (facultative), la langue et l'utilisateur, puis validez avec **Ajouter**.
+Si le VPN est coupé (abonnement épuisé, tunnel tombé), CineBrain suspend tout : le Marketplace et le bouton **Télécharger** répondent « VPN coupé », les recherches, les transferts et les relances s'arrêtent, et les téléchargements en cours sont conservés. Tout reprend seul au retour du VPN.
 
-![Ajout d'un film à la liste](./pictures/17.add-movie.png)
+Le **Marketplace** affiche les films et les séries présents sur vos indexeurs, avec leur affiche et leur titre officiel. CineBrain construit ce catalogue en arrière-plan : au démarrage puis toutes les 6 heures, il interroge les indexeurs requête après requête, et les titres apparaissent au fur et à mesure (la première construction peut prendre plusieurs dizaines de minutes). Le catalogue est enregistré sur disque dans `config/catalogue.json` (toutes les 30 minutes quand il a changé, après chaque recherche lancée depuis la barre, et à l'arrêt) : après un redémarrage ou une mise à jour de l'image, CineBrain repart de ce fichier au lieu de tout réexplorer.
 
-Le titre apparaît alors dans **Ma liste**. Les onglets **Tous / Films / Séries** et la barre de recherche permettent de filtrer la liste. Pour retirer un élément, survolez son affiche (ou touchez-la sur mobile) et cliquez sur l'icône de corbeille.
+Le champ **Filtrer les titres** filtre aussitôt ce qui est déjà affiché. Si un titre manque, inutile d'attendre que l'exploration y arrive : 1,5 seconde après votre dernière frappe (3 caractères minimum), CineBrain lance tout seul une recherche de ce titre sur vos indexeurs, et les résultats s'ajoutent à la grille dès qu'ils arrivent. Une seule recherche tourne à la fois ; la suivante part quand la précédente est finie.
 
-![Film ajouté à la liste](./pictures/18.wishlist.png)
+![Recherche automatique d'un titre absent du catalogue](./pictures/21.search.png)
 
-Cliquez sur **Lancer la recherche** pour que CineBrain recherche le film dans vos sources légales et le télécharge de manière 100% autonome.
+Les onglets **Tous / Films / Séries** filtrent la grille, et le sélecteur de langue (FR, VO, EN) ne garde que les titres disponibles dans cette langue. Une série n'a qu'une carte, qui indique le nombre de saisons disponibles en pack complet.
+
+Rien n'est téléchargé tout seul : cliquez sur **Télécharger** sous une affiche, choisissez l'utilisateur (et la saison pour une série), et CineBrain prend la meilleure version du titre (qualité, sources, filtres de recherche), puis la range dans la bibliothèque Jellyfin de cet utilisateur.
+
+![Fenêtre Télécharger : choix de la saison et de l'utilisateur](./pictures/20.download.png)
 
 ### Suivi des téléchargements
 
@@ -380,13 +388,19 @@ La page **Téléchargements** affiche en temps réel les torrents en cours dans 
 
 ![Suivi des téléchargements](./pictures/19.downloads.png)
 
-### Éditeur JSON
+### Filtres de recherche
 
-La page **Éditeur JSON** permet de modifier directement le fichier `wishlist.json`. Le JSON est validé à la volée, et vous pouvez enregistrer avec **Ctrl+S**.
+L'entrée **Filtres de recherche** du menu impose une qualité (720p, 1080p ou 4K) et une taille maximale par film à tous les titres du Marketplace. Laissez les champs vides pour ne rien limiter ; la taille maximale ne s'applique pas aux séries.
+
+![Filtres de recherche : qualité et taille maximale par film](./pictures/22.filters.png)
 
 ### Logs du backend
 
 L'entrée **Logs** du menu ouvre les logs du backend en direct. Vous pouvez les filtrer par niveau (Info, Avertissements, Erreurs) pour suivre chaque étape : recherche, ajout dans qBittorrent, transfert vers Jellyfin.
+
+![Logs du backend en direct](./pictures/23.logs.png)
+
+> Les captures utilisent des données d'exemple. Affiches : Wikimedia Commons (domaine public), sauf *Big Buck Bunny* et *Sintel*, © Blender Foundation, CC BY 3.0.
 
 ## C'est prêt !
 
